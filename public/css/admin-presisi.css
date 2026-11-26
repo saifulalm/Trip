@@ -223,6 +223,7 @@
   overscroll-behavior: contain;
   padding-right: 0.2rem;
   scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
 }
 
 .admin-body .admin-sidebar__foot {
