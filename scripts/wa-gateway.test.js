@@ -305,7 +305,9 @@ async function t(name, fn) {
     const realFetch = global.fetch;
     const realKey = process.env.OPENWA_API_KEY;
     // API key wajib ada supaya lapisan transport boleh memanggil gateway.
-    process.env.OPENWA_API_KEY = 'owa_k1_uji';
+    // Kunci uji dibaca dari env; tidak ada kredensial yang disimpan di repo.
+    process.env.OPENWA_API_KEY =
+      process.env.OPENWA_TEST_API_KEY || 'uji-' + Math.random().toString(36).slice(2);
     global.fetch = async (url, opts) => {
       calls.push({ url: String(url), body: opts && opts.body });
       return {
