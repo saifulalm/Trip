@@ -865,6 +865,17 @@
   gap: 0.85rem;
 }
 
+/* Kartu portofolio duduk sebagai blok abu lembut bertepi tegas di atas
+   papan yang lebih terang, supaya tidak menyatu dengan latar halaman. */
+.presisi-section--board {
+  background: var(--a-surface-2);
+}
+
+.presisi-section--board .portfolio-card {
+  background: var(--a-surface-1);
+  border-color: var(--a-line-strong);
+}
+
 .portfolio-card {
   position: relative;
   display: flex;
