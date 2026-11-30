@@ -129,14 +129,75 @@
       return;
     }
 
+    event.preventDefault();
+    runSearch();
+  });
+
+  function setBusy(busy) {
     if (submit) {
-      submit.disabled = true;
-      submit.querySelector('.ico') && submit.classList.add('is-loading');
+      submit.disabled = busy;
+      submit.classList.toggle('is-loading', busy);
     }
-    if (results) results.classList.add('is-search-busy');
-    if (skeleton) skeleton.hidden = false;
-    if (body) body.querySelectorAll('.transport-results__stale, .a-empty').forEach(function (el) {
+    const section = document.querySelector('.transport-results');
+    if (section) section.classList.toggle('is-search-busy', busy);
+    const sk = document.getElementById('transportSkeleton');
+    if (sk) sk.hidden = !busy;
+  }
+
+  function showLoading() {
+    const section = document.querySelector('.transport-results');
+    if (!section) return;
+    const title = document.getElementById('transportResultsTitle');
+    if (title) title.textContent = 'Hasil pencarian';
+    const intro = section.querySelector('.transport-results__intro p');
+    if (intro) intro.textContent = 'Mencari titik di OpenStreetMap…';
+    section.querySelectorAll('.transport-results__stale, .a-empty').forEach(function (el) {
       el.setAttribute('aria-hidden', 'true');
     });
-  });
+  }
+
+  function runSearch() {
+    const params = new URLSearchParams(new FormData(form));
+    const url = '/admin/angkutan/cari?' + params.toString();
+
+    showLoading();
+    setBusy(true);
+
+    fetch(url, { headers: { 'X-Requested-With': 'fetch' }, credentials: 'same-origin' })
+      .then(function (res) {
+        return res.text().then(function (html) {
+          if (!res.ok && !html.trim()) throw new Error('HTTP ' + res.status);
+          return html;
+        });
+      })
+      .then(function (html) {
+        const section = document.querySelector('.transport-results');
+        if (!section) return;
+        section.outerHTML = html;
+        setBusy(false);
+        try {
+          history.replaceState(null, '', '/admin/angkutan?' + params.toString());
+        } catch (err) {
+          /* abaikan */
+        }
+        const heading = document.getElementById('transportResultsTitle');
+        if (heading) {
+          heading.setAttribute('tabindex', '-1');
+          heading.focus({ preventScroll: true });
+        }
+      })
+      .catch(function () {
+        const section = document.querySelector('.transport-results');
+        if (!section) return;
+        setBusy(false);
+        const body = document.getElementById('transportResultsBody');
+        if (body) {
+          body.innerHTML =
+            '<div class="a-empty" role="alert">' +
+            '<h3>Pencarian belum berhasil</h3>' +
+            '<p>Koneksi ke server terputus. Periksa jaringan lalu coba lagi.</p>' +
+            '</div>';
+        }
+      });
+  }
 })();

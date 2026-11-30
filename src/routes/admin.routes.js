@@ -416,7 +416,7 @@ router.post('/galeri/unggulan', (req, res) => {
 /* ------------------------------------------------------------------ */
 /* Angkutan umum sekitar (OpenStreetMap / Overpass)                    */
 /* ------------------------------------------------------------------ */
-router.get('/angkutan', async (req, res) => {
+async function resolveTransportQuery(req) {
   const d = req.data;
   const categories = osm.CATEGORIES;
   const keys = Object.keys(categories);
@@ -448,12 +448,13 @@ router.get('/angkutan', async (req, res) => {
   };
 
   if (!hasQuery) {
-    return res.render('admin/angkutan', {
-      ...baseView,
+    return {
+      baseView,
       query: { dest: '', lat: '', lng: '' },
       result: null,
-      searchError: null
-    });
+      searchError: null,
+      status: 200
+    };
   }
 
   const destId = String(req.query.dest || '');
@@ -477,12 +478,13 @@ router.get('/angkutan', async (req, res) => {
   }
 
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-    return res.status(400).render('admin/angkutan', {
-      ...baseView,
+    return {
+      baseView,
       query: { dest: origin.destId, lat: req.query.lat || '', lng: req.query.lng || '' },
       result: null,
-      searchError: 'Pilih destinasi atau isi koordinat yang valid lebih dulu.'
-    });
+      searchError: 'Pilih destinasi atau isi koordinat yang valid lebih dulu.',
+      status: 400
+    };
   }
 
   origin.lat = lat;
@@ -490,22 +492,59 @@ router.get('/angkutan', async (req, res) => {
 
   try {
     const result = await osm.nearby({ lat, lng, category, radius, limit: 30 });
-    return res.render('admin/angkutan', {
-      ...baseView,
+    return {
+      baseView,
       query: { dest: origin.destId, lat, lng },
       result,
-      searchError: null
-    });
+      searchError: null,
+      status: 200
+    };
   } catch (err) {
-    return res.status(502).render('admin/angkutan', {
-      ...baseView,
+    return {
+      baseView,
       query: { dest: origin.destId, lat, lng },
       result: null,
       searchError: err && err.code === 'invalid_query'
         ? err.message
-        : 'Layanan peta OpenStreetMap sedang tidak merespons. Coba lagi sebentar lagi.'
-    });
+        : 'Layanan peta OpenStreetMap sedang tidak merespons. Coba lagi sebentar lagi.',
+      status: 502
+    };
   }
+}
+
+router.get('/angkutan', async (req, res) => {
+  const data = await resolveTransportQuery(req);
+  return res.status(data.status).render('admin/angkutan', {
+    ...data.baseView,
+    query: data.query,
+    result: data.result,
+    searchError: data.searchError
+  });
+});
+
+/** Potongan hasil pencarian untuk pembaruan di tempat tanpa muat ulang halaman. */
+router.get('/angkutan/cari', async (req, res, next) => {
+  if (req.query.cari !== '1') {
+    return res.status(400).json({ ok: false, error: 'Permintaan pencarian tidak valid.' });
+  }
+  const data = await resolveTransportQuery(req);
+  // Potongan HTML selalu 200: status galat tampil di dalam potongan itu sendiri,
+  // sehingga konsol browser tidak mencatatnya sebagai permintaan gagal.
+  res.status(200);
+  res.render(
+    'partials/angkutan-hasil',
+    {
+      ...data.baseView,
+      query: data.query,
+      result: data.result,
+      searchError: data.searchError,
+      layout: false
+    },
+    (err, html) => {
+      if (err) return next(err);
+      res.type('html').send(html);
+    }
+  );
 });
 
 /**
