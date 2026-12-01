@@ -15,6 +15,7 @@ module.exports = {
   ATTRIBUTION: overpass.ATTRIBUTION,
   GEOCODING_ATTRIBUTION: nominatim.ATTRIBUTION,
   CATEGORIES: overpass.CATEGORIES,
+  TRANSPORT_MODES: overpass.TRANSPORT_MODES,
   CATEGORY_KEYS: overpass.CATEGORY_KEYS,
   haversine: overpass.haversine,
   buildQuery: overpass.buildQuery,

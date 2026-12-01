@@ -423,6 +423,8 @@ async function resolveTransportQuery(req) {
   const rawCategory = String(req.query.kategori || 'transport');
   const category = keys.includes(rawCategory) ? rawCategory : 'transport';
   const radius = Math.min(5000, Math.max(300, Number(req.query.radius) || 1200));
+  const rawJenis = String(req.query.jenis || '');
+  const jenis = category === 'transport' && osm.TRANSPORT_MODES[rawJenis] ? rawJenis : '';
 
   const destinations = d.destinations.map((x) => ({
     id: x.id,
@@ -442,6 +444,8 @@ async function resolveTransportQuery(req) {
     title: 'Cari Angkutan Umum',
     categories,
     category,
+    jenis,
+    transportModes: osm.TRANSPORT_MODES,
     radius,
     destinations: withCoords,
     origin
@@ -450,9 +454,10 @@ async function resolveTransportQuery(req) {
   if (!hasQuery) {
     return {
       baseView,
-      query: { dest: '', lat: '', lng: '' },
+      query: { dest: '', lat: '', lng: '', jenis },
       result: null,
       searchError: null,
+      searchDetail: null,
       status: 200
     };
   }
@@ -480,9 +485,10 @@ async function resolveTransportQuery(req) {
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
     return {
       baseView,
-      query: { dest: origin.destId, lat: req.query.lat || '', lng: req.query.lng || '' },
+      query: { dest: origin.destId, lat: req.query.lat || '', lng: req.query.lng || '', jenis },
       result: null,
       searchError: 'Pilih destinasi atau isi koordinat yang valid lebih dulu.',
+      searchDetail: { kind: 'invalid' },
       status: 400
     };
   }
@@ -491,25 +497,87 @@ async function resolveTransportQuery(req) {
   origin.lng = lng;
 
   try {
-    const result = await osm.nearby({ lat, lng, category, radius, limit: 30 });
+    const result = await osm.nearby({ lat, lng, category, radius, limit: 30, jenis });
     return {
       baseView,
-      query: { dest: origin.destId, lat, lng },
+      query: { dest: origin.destId, lat, lng, jenis },
       result,
       searchError: null,
+      searchDetail: null,
       status: 200
     };
   } catch (err) {
+    const invalid = err && err.code === 'invalid_query';
+    if (invalid) {
+      return {
+        baseView,
+        query: { dest: origin.destId, lat, lng, jenis },
+        result: null,
+        searchError: err.message,
+        searchDetail: { kind: 'invalid' },
+        status: 400
+      };
+    }
     return {
       baseView,
-      query: { dest: origin.destId, lat, lng },
+      query: { dest: origin.destId, lat, lng, jenis },
       result: null,
-      searchError: err && err.code === 'invalid_query'
-        ? err.message
-        : 'Layanan peta OpenStreetMap sedang tidak merespons. Coba lagi sebentar lagi.',
-      status: 502
+      searchError: transportErrorMessage(err, radius),
+      searchDetail: transportErrorDetail(err, origin, radius),
+      status: 200
     };
   }
+}
+
+const ATTEMPT_LABELS = {
+  capacity: 'penuh',
+  timeout: 'tidak menjawab',
+  network: 'tidak terhubung',
+  upstream: 'galat server',
+  parse: 'balasan rusak',
+  config: 'tidak dikonfigurasi'
+};
+
+const REASON_TEXT = {
+  capacity: 'Server peta publik Overpass sedang penuh — semua pekerja kuerinya terpakai. Ini bukan kendala di sisi kamu, biasanya pulih dalam beberapa detik.',
+  timeout: 'Server peta publik belum menjawab dalam batas waktu. Koneksi dari server ini lambat atau sedang antre.',
+  network: 'Server peta tidak bisa dihubungi dari jaringan server ini (DNS atau koneksi ditolak).',
+  config: 'Alamat server peta belum diatur dengan benar.',
+  parse: 'Server peta mengirim balasan yang tidak bisa dibaca. Coba lagi biasanya cukup.'
+};
+
+function transportErrorMessage(err, radius) {
+  const reason = (err && err.reason) || 'network';
+  const head = REASON_TEXT[reason] || 'Layanan peta OpenStreetMap tidak dapat dihubungi.';
+  return head;
+}
+
+function transportErrorDetail(err, origin, radius) {
+  const reason = (err && err.reason) || 'network';
+  const attempts = Array.isArray(err && err.attempts) ? err.attempts : [];
+  const tried = attempts
+    .filter((a) => a && a.host)
+    .map((a) => ({
+      host: a.host,
+      stage: a.stage === 'cadangan' ? 'cadangan OSM' : 'Overpass',
+      ok: !!a.ok,
+      status: a.status || null,
+      label: a.ok ? 'berhasil' : ATTEMPT_LABELS[a.reason] || 'gagal',
+      ms: a.ms || null
+    }));
+  const wider = Math.min(5000, Math.max(radius + 1000, Math.round(radius * 2)));
+  return {
+    kind: 'upstream',
+    reason,
+    reasonText: REASON_TEXT[reason] || '',
+    retryAfterSec: Math.max(5, Number(err && err.retryAfterSec) || 12),
+    tried,
+    widerRadius: wider,
+    osmUrl: `https://www.openstreetmap.org/#map=16/${origin.lat}/${origin.lng}`,
+    lat: origin.lat,
+    lng: origin.lng,
+    elapsedSince: new Date().toISOString()
+  };
 }
 
 router.get('/angkutan', async (req, res) => {
@@ -518,7 +586,9 @@ router.get('/angkutan', async (req, res) => {
     ...data.baseView,
     query: data.query,
     result: data.result,
-    searchError: data.searchError
+    searchError: data.searchError,
+    searchDetail: data.searchDetail,
+    mapData: { places: (data.result && data.result.places) || [] }
   });
 });
 
@@ -538,6 +608,7 @@ router.get('/angkutan/cari', async (req, res, next) => {
       query: data.query,
       result: data.result,
       searchError: data.searchError,
+      searchDetail: data.searchDetail,
       layout: false
     },
     (err, html) => {
@@ -545,6 +616,62 @@ router.get('/angkutan/cari', async (req, res, next) => {
       res.type('html').send(html);
     }
   );
+});
+
+/* Ubin peta mini: diteruskan lewat server agar tidak bergantung pada CDN/jaringan
+   peramban, dengan cache singkat supaya Overpass/tile tidak dipanggil berulang. */
+const TILE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+const tileCache = new Map();
+const BLANK_TILE = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+router.get('/angkutan/tile/:z/:x/:y.png', async (req, res) => {
+  const z = Number(req.params.z);
+  const x = Number(req.params.x);
+  const y = Number(req.params.y);
+  const max = 2 ** z;
+  if (
+    !Number.isInteger(z) || z < 0 || z > 19 ||
+    !Number.isInteger(x) || !Number.isInteger(y) ||
+    x < 0 || y < 0 || x >= max || y >= max
+  ) {
+    return res.status(400).end();
+  }
+
+  const key = `${z}/${x}/${y}`;
+  const hit = tileCache.get(key);
+  if (hit && hit.expires > Date.now()) {
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.type('png').send(hit.buf);
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    let upstream;
+    try {
+      upstream = await fetch(`https://tile.openstreetmap.org/${key}.png`, {
+        headers: {
+          'User-Agent': 'Seayoulatertrip-admin/1.0 (+https://seayoulatertrip.com)',
+          Accept: 'image/png'
+        },
+        signal: controller.signal
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (!upstream.ok) throw new Error(`Tile HTTP ${upstream.status}`);
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    tileCache.set(key, { buf, expires: Date.now() + TILE_TTL_MS });
+    if (tileCache.size > 600) tileCache.delete(tileCache.keys().next().value);
+    res.set('Cache-Control', 'public, max-age=86400');
+    return res.type('png').send(buf);
+  } catch (err) {
+    res.set('Cache-Control', 'no-store');
+    return res.type('png').send(BLANK_TILE);
+  }
 });
 
 /**

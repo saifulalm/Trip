@@ -22,6 +22,9 @@
   const geoStatus = document.getElementById('geoStatus');
   const results = document.querySelector('.transport-results');
   const draftKey = 'syt.transport.draft';
+  let autoTimer = null;
+  let elapsedTimer = null;
+  let cancelled = false;
 
   function setStatus(text) {
     if (geoStatus) geoStatus.textContent = text || '';
@@ -142,6 +145,14 @@
     if (section) section.classList.toggle('is-search-busy', busy);
     const sk = document.getElementById('transportSkeleton');
     if (sk) sk.hidden = !busy;
+    if (!busy) stopElapsed();
+  }
+
+  function stopElapsed() {
+    if (elapsedTimer) {
+      clearInterval(elapsedTimer);
+      elapsedTimer = null;
+    }
   }
 
   function showLoading() {
@@ -150,16 +161,87 @@
     const title = document.getElementById('transportResultsTitle');
     if (title) title.textContent = 'Hasil pencarian';
     const intro = section.querySelector('.transport-results__intro p');
-    if (intro) intro.textContent = 'Mencari titik di OpenStreetMap…';
-    section.querySelectorAll('.transport-results__stale, .a-empty').forEach(function (el) {
+    if (intro) {
+      const started = Date.now();
+      const tick = function () {
+        const secs = Math.round((Date.now() - started) / 1000);
+        intro.textContent = secs >= 3
+          ? 'Mencari di OpenStreetMap… ' + secs + ' dtk (server publik bisa antre)'
+          : 'Mencari di OpenStreetMap…';
+      };
+      tick();
+      stopElapsed();
+      elapsedTimer = setInterval(tick, 1000);
+    }
+    section.querySelectorAll('.transport-results__stale, .transport-fail, .a-empty, .transport-notice').forEach(function (el) {
       el.setAttribute('aria-hidden', 'true');
     });
   }
 
-  function runSearch() {
-    const params = new URLSearchParams(new FormData(form));
+  function stopAuto() {
+    if (autoTimer) {
+      clearInterval(autoTimer);
+      autoTimer = null;
+    }
+  }
+
+  /* Server penuh biasanya pulih sendiri dalam beberapa detik, jadi hasil
+     gagal ditawari satu percobaan otomatis yang bisa dibatalkan. */
+  function startAutoRetry() {
+    const box = document.querySelector('.transport-fail [data-auto]');
+    if (!box) return;
+    const failCard = box.closest('.transport-fail');
+    const total = Math.max(5, Number(failCard && failCard.dataset.retryAfter) || 12);
+    const countdown = box.querySelector('[data-countdown]');
+    const bar = box.querySelector('[data-bar]');
+    let left = total;
+    box.hidden = false;
+    box.removeAttribute('aria-hidden');
+    if (countdown) countdown.textContent = String(left);
+    if (bar) bar.style.setProperty('--progress', '1');
+    stopAuto();
+    autoTimer = setInterval(function () {
+      left -= 1;
+      if (countdown) countdown.textContent = String(Math.max(0, left));
+      if (bar) bar.style.setProperty('--progress', String(Math.max(0, left) / total));
+      if (left <= 0) {
+        stopAuto();
+        runSearch({ auto: true });
+      }
+    }, 1000);
+  }
+
+  function failCardHtml(message, detail) {
+    const url = detail && detail.osmUrl;
+    return (
+      '<div class="transport-fail" role="alert" tabindex="-1">' +
+      '<div class="transport-fail__head">' +
+      '<span class="transport-fail__icon" aria-hidden="true"><svg viewBox="0 0 22 22"><use href="#i-alert"/></svg></span>' +
+      '<div class="transport-fail__heading">' +
+      '<p class="transport-fail__eyebrow">Pencarian belum berhasil</p>' +
+      '<h4 class="transport-fail__title">Koneksi ke server terputus</h4>' +
+      '</div>' +
+      '<span class="transport-fail__badge">Jaringan</span>' +
+      '</div>' +
+      '<p class="transport-fail__msg">' + message + '</p>' +
+      '<div class="transport-fail__actions">' +
+      '<button type="button" class="btn-a btn-a--primary btn-a--sm" data-retry> Coba lagi sekarang</button>' +
+      (url
+        ? '<a class="btn-a btn-a--ghost btn-a--sm" href="' + url + '" target="_blank" rel="noopener noreferrer">Buka titik di OSM</a>'
+        : '') +
+      '</div>' +
+      '</div>'
+    );
+  }
+
+  function runSearch(options) {
+    const opts = options || {};
+    const params = opts.url
+      ? new URLSearchParams(String(opts.url).split('?')[1] || '')
+      : new URLSearchParams(new FormData(form));
     const url = '/admin/angkutan/cari?' + params.toString();
 
+    stopAuto();
     showLoading();
     setBusy(true);
 
@@ -175,10 +257,18 @@
         if (!section) return;
         section.outerHTML = html;
         setBusy(false);
+        if (window.SylTransportMap) window.SylTransportMap.init();
         try {
           history.replaceState(null, '', '/admin/angkutan?' + params.toString());
         } catch (err) {
           /* abaikan */
+        }
+        const fail = document.querySelector('.transport-fail');
+        if (fail) {
+          fail.setAttribute('tabindex', '-1');
+          fail.focus({ preventScroll: false });
+          startAutoRetry();
+          return;
         }
         const heading = document.getElementById('transportResultsTitle');
         if (heading) {
@@ -192,12 +282,42 @@
         setBusy(false);
         const body = document.getElementById('transportResultsBody');
         if (body) {
-          body.innerHTML =
-            '<div class="a-empty" role="alert">' +
-            '<h3>Pencarian belum berhasil</h3>' +
-            '<p>Koneksi ke server terputus. Periksa jaringan lalu coba lagi.</p>' +
-            '</div>';
+          body.innerHTML = failCardHtml(
+            'Permintaan ke server aplikasi gagal sebelum sampai ke layanan peta. Periksa jaringan lalu coba lagi.',
+            null
+          );
+        }
+        const fail = document.querySelector('.transport-fail');
+        if (fail) {
+          fail.setAttribute('tabindex', '-1');
+          fail.focus({ preventScroll: false });
         }
       });
   }
+
+  /* Retry dari kartu gagal atau dari banner "hasil tersimpan". */
+  document.addEventListener('click', function (event) {
+    const retry = event.target.closest('[data-retry]');
+    if (retry && retry.closest('.transport-results')) {
+      event.preventDefault();
+      runSearch({ url: retry.getAttribute('href') || '' });
+      return;
+    }
+    const cancel = event.target.closest('[data-cancel-auto]');
+    if (cancel) {
+      stopAuto();
+      const box = cancel.closest('[data-auto]');
+      if (box) {
+        box.hidden = true;
+        const note = document.createElement('p');
+        note.className = 'transport-fail__msg';
+        note.textContent = 'Percobaan otomatis dibatalkan. Tekan “Coba lagi sekarang” bila server peta sudah pulih.';
+        box.parentNode.insertBefore(note, box);
+      }
+    }
+  });
+
+  /* Kartu gagal yang sudah ada saat halaman dimuat (kirim form tanpa JS
+     atau buka tautan langsung) juga mendapat percobaan otomatis. */
+  startAutoRetry();
 })();

@@ -45,5 +45,17 @@ Status: **selesai** (1 Des 2026).
 - Angkutan: Pulau Weh (radius 3 km) menampilkan 11 titik (halte, terminal, dermaga) lengkap dengan jarak, estimasi jalan kaki, tautan OSM, dan atribusi ODbL; state kosong, gagal + coba lagi, serta loading sudah ada.
 - Uji: `node scripts/wa-check.js` exit 0, `npm run test:admin-layout` LULUS, `npm run test:e2e:redesign` LULUS; browser 1280 px & 390 px tanpa overflow horizontal, teks terpotong, atau kontras rendah.
 
-## Phase 2 (nanti): Peta mini + filter lanjutan
-Menambah peta Leaflet pada hasil angkutan, filter jenis transportasi (bus, feri, ojek), dan tautan "Buka rute" ke penyedia peta.
+## Phase 2: Peta mini + filter lanjutan
+Goal: hasil angkutan bisa dibaca di peta dan disaring per jenis.
+- [x] Peta mini Leaflet pada hasil angkutan (penanda lingkaran, fitBounds, atribusi ODbL)
+- [x] Leaflet di-host sendiri di `public/vendor/leaflet/`; tile lewat proxy server `GET /admin/angkutan/tile/:z/:x/:y.png` (cache 7 hari)
+- [x] Filter jenis angkutan: Bus & angkutan, Feri & dermaga, Ojek & taksi (queri Overpass per jenis, ikut cache dan tautan ulang)
+- [x] Tautan "Buka rute" per hasil ke Google Maps (titik awal → tujuan)
+- [x] Verifikasi: check, uji geo, uji layout, browser 390 px & 1280 px
+
+Status: **selesai** (1 Des 2026).
+- Peta: hasil Pulau Weh (11 titik) menampilkan peta 260 px dengan 11 penanda dan 6 tile termuat lewat proxy; peta hilang saat hasil kosong/gagal.
+- Filter: memilih "Feri & dermaga" lalu mencari memuat ulang hasil tanpa muat ulang halaman (`/admin/angkutan/cari`); jenis ikut tersimpan di tautan "Cari 5 km lagi" dan "Coba lagi".
+- Rute: tiap baris hasil punya "Buka rute" berisi koordinat titik awal dan tujuan.
+- Uji: `node scripts/wa-check.js` exit 0, `node scripts/geo-trip.test.js` 24 lulus / 0 gagal, `npm run test:admin-layout` LULUS, `npm run test:e2e:redesign` LULUS; browser 1280 px & 390 px tanpa overflow horizontal, teks terpotong, atau kontras rendah.
+- Catatan: pencarian pertama Overpass bisa ~40 detik (hasil berikutnya dari cache); sandbox memblokir Google Fonts sehingga panel memakai font fallback.

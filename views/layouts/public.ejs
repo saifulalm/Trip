@@ -51,7 +51,7 @@
        me-reset transition-delay menjadi 0. -->
   <link rel="stylesheet" href="/css/home-motion.css">
   <% if (typeof mapData !== 'undefined' && mapData) { %>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <% } %>
 </head>
 <body>
@@ -194,7 +194,7 @@
   <script src="/js/destinations-gallery.js" defer></script>
   <script src="/js/hero-animated.js" defer></script>
   <% if (typeof mapData !== 'undefined' && mapData) { %>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/vendor/leaflet/leaflet.js"></script>
     <script src="/js/map.js"></script>
   <% } %>
 </body>

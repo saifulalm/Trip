@@ -1350,6 +1350,23 @@
   color: var(--a-soft);
 }
 
+.transport-map {
+  height: 260px;
+  margin: 0.6rem 0.75rem 0.25rem;
+  border: 1px solid var(--a-line-strong);
+  border-radius: var(--a-radius);
+  background: var(--a-surface-1);
+  z-index: 0;
+}
+
+.transport-map .leaflet-control-attribution {
+  font-size: 0.68rem;
+}
+
+@media (max-width: 480px) {
+  .transport-map { height: 220px; margin: 0.5rem 0.5rem 0.15rem; }
+}
+
 .transport-results__list {
   list-style: none;
   margin: 0;
@@ -1542,6 +1559,357 @@
 
 @keyframes presisi-spin {
   to { transform: rotate(360deg); }
+}
+
+/* --------------------------------------------------------------------------
+   Pencarian gagal — kartu diagnosis
+   Menjelaskan sebabnya, apa yang sudah dicoba, dan langkah berikutnya.
+   -------------------------------------------------------------------------- */
+.transport-fail {
+  display: grid;
+  gap: 0.75rem;
+  margin: 0.75rem;
+  padding: 1rem 1.1rem;
+  background: var(--a-field-bg);
+  border: 1px solid var(--a-line);
+  border-left: 3px solid var(--a-red);
+  border-radius: var(--a-radius);
+  box-shadow: var(--a-shadow-1);
+}
+
+.transport-fail__head {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  gap: 0.7rem;
+  align-items: center;
+}
+
+.transport-fail__icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: rgba(192, 53, 47, 0.1);
+  color: var(--a-red);
+}
+
+.transport-fail__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.transport-fail__heading {
+  min-width: 0;
+}
+
+.transport-fail__eyebrow {
+  margin: 0 0 0.15rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--a-red);
+}
+
+.transport-fail__title {
+  margin: 0;
+  font-family: var(--a-display);
+  font-size: 1rem;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--a-deep);
+}
+
+[data-theme="dark"] .transport-fail__title {
+  color: var(--a-ink);
+}
+
+.transport-fail__badge {
+  align-self: center;
+  padding: 0.15rem 0.5rem;
+  border: 1px solid var(--a-line-strong);
+  border-radius: 999px;
+  background: var(--a-surface-2);
+  color: var(--a-soft);
+  font-family: var(--a-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.transport-fail__msg {
+  margin: 0;
+  max-width: 62ch;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--a-soft);
+}
+
+.transport-fail__tried {
+  padding: 0.6rem 0.7rem 0.65rem;
+  background: var(--a-surface-2);
+  border: 1px dashed var(--a-line-strong);
+  border-radius: var(--a-radius-sm);
+}
+
+.transport-fail__label {
+  margin: 0 0 0.35rem;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--a-soft);
+}
+
+.transport-fail__tried ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.transport-fail__tried li {
+  display: grid;
+  grid-template-columns: 8px minmax(0, 1fr) auto;
+  gap: 0.2rem 0.5rem;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--a-ink);
+}
+
+.transport-fail__tried li .transport-fail__stage {
+  grid-column: 2;
+  font-size: 0.7rem;
+  color: var(--a-soft);
+}
+
+.transport-fail__tried li .transport-fail__status {
+  grid-column: 3;
+  grid-row: 1 / span 2;
+  justify-self: end;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--a-soft);
+  text-align: right;
+}
+
+.transport-fail__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  align-self: start;
+  margin-top: 0.35rem;
+  background: var(--a-line-strong);
+}
+
+.transport-fail__tried li.is-fail .transport-fail__dot { background: var(--a-red); }
+.transport-fail__tried li.is-ok .transport-fail__dot { background: var(--a-green); }
+
+.transport-fail__host {
+  font-family: var(--a-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.transport-fail__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.transport-fail__auto {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.15rem 0.75rem;
+  align-items: center;
+  padding: 0.55rem 0.7rem 0.75rem;
+  background: var(--accent-softer);
+  border: 1px solid var(--accent-line);
+  border-radius: var(--a-radius-sm);
+  font-size: 0.8rem;
+  color: var(--a-ink);
+}
+
+.transport-fail__auto[hidden] { display: none; }
+
+.transport-fail__auto p {
+  margin: 0;
+}
+
+.transport-fail__auto strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-strong);
+}
+
+.transport-fail__auto-note {
+  color: var(--a-soft);
+}
+
+.transport-fail__cancel {
+  min-height: 32px;
+  padding: 0 0.35rem;
+  border: 0;
+  background: none;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.transport-fail__cancel:hover { color: var(--accent-deep); }
+
+.transport-fail__bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  border-radius: 0 0 var(--a-radius-sm) var(--a-radius-sm);
+  background: var(--accent-soft);
+  overflow: hidden;
+}
+
+.transport-fail__bar > span {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--progress, 1));
+  background: var(--accent);
+  transition: transform 1s linear;
+}
+
+/* Hasil tersimpan (stale) */
+.transport-notice {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 0.65rem;
+  align-items: center;
+  margin: 0.6rem 0.75rem 0;
+  padding: 0.65rem 0.75rem;
+  background: rgba(246, 198, 107, 0.16);
+  border: 1px solid rgba(169, 101, 11, 0.35);
+  border-radius: var(--a-radius-sm);
+}
+
+.transport-notice__icon {
+  display: grid;
+  place-items: center;
+  color: var(--a-amber);
+}
+
+.transport-notice__icon svg { width: 20px; height: 20px; }
+
+.transport-notice__title {
+  margin: 0 0 0.1rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--a-amber);
+}
+
+.transport-notice__text {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--a-soft);
+}
+
+[data-theme="dark"] .transport-fail {
+  background: var(--a-surface-1);
+  border-color: var(--a-line-strong);
+  border-left-color: #f08b7f;
+}
+
+[data-theme="dark"] .transport-fail__msg,
+[data-theme="dark"] .transport-fail__label,
+[data-theme="dark"] .transport-fail__tried li .transport-fail__stage,
+[data-theme="dark"] .transport-fail__tried li .transport-fail__status {
+  color: #b7c3d4;
+}
+
+[data-theme="dark"] .transport-fail__tried {
+  background: var(--a-surface-2);
+}
+
+[data-theme="dark"] .transport-fail__auto {
+  background: rgba(29, 106, 229, 0.14);
+  border-color: rgba(125, 166, 230, 0.4);
+}
+
+[data-theme="dark"] .transport-notice {
+  background: rgba(246, 198, 107, 0.1);
+  border-color: rgba(246, 198, 107, 0.32);
+}
+
+[data-theme="dark"] .transport-notice__title { color: #f0c273; }
+
+@media (max-width: 600px) {
+  .transport-fail {
+    margin: 0.6rem 0.5rem;
+    padding: 0.85rem 0.85rem;
+  }
+
+  .transport-fail__head {
+    grid-template-columns: 30px minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .transport-fail__icon {
+    width: 30px;
+    height: 30px;
+  }
+
+  .transport-fail__badge {
+    grid-column: 2;
+    justify-self: start;
+    margin-top: 0.1rem;
+  }
+
+  .transport-fail__tried li {
+    grid-template-columns: 8px minmax(0, 1fr);
+  }
+
+  .transport-fail__tried li .transport-fail__status {
+    grid-column: 2;
+    grid-row: auto;
+    justify-self: start;
+    text-align: left;
+  }
+
+  .transport-fail__actions > * {
+    flex: 1 1 auto;
+  }
+
+  .transport-fail__auto {
+    grid-template-columns: 1fr;
+  }
+
+  .transport-fail__cancel {
+    min-height: 44px;
+    justify-self: start;
+    padding: 0;
+  }
+
+  .transport-notice {
+    grid-template-columns: 22px minmax(0, 1fr);
+    margin: 0.5rem 0.5rem 0;
+  }
+
+  .transport-notice .btn-a {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .transport-fail__bar > span { transition: none; }
 }
 
 /* --------------------------------------------------------------------------

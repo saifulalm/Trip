@@ -5,10 +5,27 @@
     return Math.round(n) + ' m';
   };
   const menitJalan = (m) => Math.max(1, Math.round((Number(m) || 0) / 75));
+  const lamaSejak = (ms) => {
+    const n = Number(ms);
+    if (!Number.isFinite(n) || n < 0) return 'beberapa waktu lalu';
+    const menit = Math.round(n / 60000);
+    if (menit < 1) return 'baru saja';
+    if (menit < 60) return menit + ' menit lalu';
+    const jam = Math.round(menit / 60);
+    if (jam < 24) return jam + ' jam lalu';
+    return Math.round(jam / 24) + ' hari lalu';
+  };
   const cat = categories[category];
   const places = result && Array.isArray(result.places) ? result.places : [];
   const isSearch = !!(origin && origin.label);
   const formAction = '/admin/angkutan';
+  const detail = searchDetail || null;
+  const retryHref = isSearch
+    ? formAction + '?cari=1&dest=' + encodeURIComponent(origin.destId || '') +
+      '&lat=' + encodeURIComponent(origin.lat) + '&lng=' + encodeURIComponent(origin.lng) +
+      '&kategori=' + encodeURIComponent(category) + '&radius=' + encodeURIComponent(radius) +
+      '&jenis=' + encodeURIComponent(jenis)
+    : '';
 %>
 <section class="presisi-section transport-results" aria-labelledby="transportResultsTitle">
   <header class="transport-results__intro">
@@ -21,6 +38,7 @@
         radius <%= ringkasJarak(result.radius || radius) %>
         <% if (result.cached) { %> · dari cache<% } %>
         <% if (result.fallback) { %> · sumber cadangan<% } %>
+        <% if (result.stale) { %> · data tersimpan<% } %>
       </p>
     <% } else if (!searchError) { %>
       <p>Pilih titik awal, lalu tekan “Cari sekarang”.</p>
@@ -29,17 +47,82 @@
 
   <div class="transport-results__body" id="transportResultsBody">
     <% if (searchError) { %>
-      <div class="a-empty" role="alert">
-        <span class="a-empty__icon" style="background:#fbe9e7;color:#9a2a24">
-          <svg viewBox="0 0 22 22" aria-hidden="true"><use href="#i-alert"/></svg>
-        </span>
-        <h3>Pencarian belum berhasil</h3>
-        <p><%= searchError %></p>
-        <% if (isSearch) { %>
-          <a class="btn-a btn-a--primary btn-a--sm" href="<%= formAction %>?cari=1&amp;dest=<%= encodeURIComponent(origin.destId || '') %>&amp;lat=<%= encodeURIComponent(origin.lat) %>&amp;lng=<%= encodeURIComponent(origin.lng) %>&amp;kategori=<%= encodeURIComponent(category) %>&amp;radius=<%= encodeURIComponent(radius) %>">
-            <span class="ico"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#i-refresh"/></svg></span>
-            Coba lagi
-          </a>
+      <%
+        const upstream = detail && detail.kind === 'upstream' ? detail : null;
+        const tried = upstream && Array.isArray(upstream.tried) ? upstream.tried : [];
+        const busyAttempt = tried.find((t) => t.status === 502 || t.status === 503 || t.status === 504);
+        const title = !upstream
+          ? 'Data awal belum lengkap'
+          : upstream.reason === 'capacity' ? 'Server peta publik sedang penuh'
+          : upstream.reason === 'timeout' ? 'Server peta belum menjawab'
+          : upstream.reason === 'network' ? 'Server peta tidak bisa dihubungi'
+          : 'Pencarian belum berhasil';
+        const badge = busyAttempt ? 'HTTP ' + busyAttempt.status : 'Gagal';
+      %>
+      <div class="transport-fail" role="alert" aria-labelledby="transportFailTitle"
+           data-fail-kind="<%= upstream ? 'upstream' : 'invalid' %>"
+           data-fail-reason="<%= upstream ? upstream.reason : 'invalid' %>"
+           data-retry-after="<%= upstream ? upstream.retryAfterSec : 0 %>">
+        <div class="transport-fail__head">
+          <span class="transport-fail__icon" aria-hidden="true">
+            <svg viewBox="0 0 22 22"><use href="#i-alert"/></svg>
+          </span>
+          <div class="transport-fail__heading">
+            <p class="transport-fail__eyebrow">Pencarian belum berhasil</p>
+            <h4 class="transport-fail__title" id="transportFailTitle"><%= title %></h4>
+          </div>
+          <span class="transport-fail__badge" title="Status balasan server peta"><%= badge %></span>
+        </div>
+
+        <p class="transport-fail__msg"><%= searchError %></p>
+
+        <% if (tried.length) { %>
+          <div class="transport-fail__tried">
+            <p class="transport-fail__label">Yang sudah dicoba</p>
+            <ul>
+              <% tried.forEach(function (t) { %>
+                <li class="<%= t.ok ? 'is-ok' : 'is-fail' %>">
+                  <span class="transport-fail__dot" aria-hidden="true"></span>
+                  <span class="transport-fail__host"><%= t.host %></span>
+                  <span class="transport-fail__stage"><%= t.stage %></span>
+                  <span class="transport-fail__status"><%= t.label %><% if (t.status) { %> · <%= t.status %><% } %></span>
+                </li>
+              <% }); %>
+            </ul>
+          </div>
+        <% } %>
+
+        <div class="transport-fail__actions">
+          <% if (isSearch) { %>
+            <a class="btn-a btn-a--primary btn-a--sm" href="<%= retryHref %>" data-retry>
+              <span class="ico"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#i-refresh"/></svg></span>
+              Coba lagi sekarang
+            </a>
+            <% if (upstream && upstream.widerRadius && upstream.widerRadius > Number(radius)) { %>
+              <a class="btn-a btn-a--ghost btn-a--sm"
+                 href="<%= retryHref.replace(/radius=\d+/, 'radius=' + upstream.widerRadius) %>">
+                Perbesar ke <%= ringkasJarak(upstream.widerRadius) %>
+              </a>
+            <% } %>
+          <% } %>
+          <% if (upstream && upstream.osmUrl) { %>
+            <a class="btn-a btn-a--ghost btn-a--sm" href="<%= upstream.osmUrl %>" target="_blank" rel="noopener noreferrer">
+              <span class="ico"><svg viewBox="0 0 22 22" aria-hidden="true"><use href="#i-pin"/></svg></span>
+              Buka titik di OSM
+            </a>
+          <% } %>
+        </div>
+
+        <% if (upstream && isSearch) { %>
+          <div class="transport-fail__auto" data-auto hidden>
+            <p>
+              Mencoba otomatis dalam
+              <strong data-countdown><%= upstream.retryAfterSec %></strong> dtk
+              <span class="transport-fail__auto-note">— server penuh biasanya pulih sendiri</span>
+            </p>
+            <button type="button" class="transport-fail__cancel" data-cancel-auto>Batalkan</button>
+            <span class="transport-fail__bar" aria-hidden="true"><span data-bar></span></span>
+          </div>
         <% } %>
       </div>
     <% } else if (!result) { %>
@@ -60,11 +143,34 @@
           OpenStreetMap belum mencatat titik di radius ini. Perbesar radius atau pindah titik awal.
         </p>
         <a class="btn-a btn-a--primary btn-a--sm"
-           href="<%= formAction %>?cari=1&amp;dest=<%= encodeURIComponent(origin.destId || '') %>&amp;lat=<%= encodeURIComponent(origin.lat) %>&amp;lng=<%= encodeURIComponent(origin.lng) %>&amp;kategori=<%= encodeURIComponent(category) %>&amp;radius=5000">
+           href="<%= formAction %>?cari=1&amp;dest=<%= encodeURIComponent(origin.destId || '') %>&amp;lat=<%= encodeURIComponent(origin.lat) %>&amp;lng=<%= encodeURIComponent(origin.lng) %>&amp;kategori=<%= encodeURIComponent(category) %>&amp;radius=5000&amp;jenis=<%= encodeURIComponent(jenis) %>">
           Cari dalam radius 5 km
         </a>
       </div>
     <% } else { %>
+      <% if (result.stale) { %>
+        <div class="transport-notice" role="status">
+          <span class="transport-notice__icon" aria-hidden="true">
+            <svg viewBox="0 0 22 22"><use href="#i-clock"/></svg>
+          </span>
+          <div>
+            <p class="transport-notice__title">Hasil tersimpan, <%= lamaSejak(result.staleAgeMs) %></p>
+            <p class="transport-notice__text">
+              Server peta sedang penuh saat ini, jadi ini data terakhir yang berhasil diambil
+              dari OpenStreetMap. Tetap berguna untuk perencanaan, tetapi bisa sudah berubah.
+            </p>
+          </div>
+          <a class="btn-a btn-a--ghost btn-a--sm" href="<%= retryHref %>" data-retry>Perbarui</a>
+        </div>
+      <% } %>
+      <div id="transportMap" class="transport-map"
+           role="region" aria-label="Peta titik angkutan di sekitar titik awal"
+           data-map="<%= encodeURIComponent(JSON.stringify({
+             origin: origin,
+             places: places.slice(0, 30).map(function (p) {
+               return { name: p.name, lat: p.lat, lng: p.lng, distance: p.distance, typeLabel: p.typeLabel || p.type };
+             })
+           })) %>"></div>
       <ol class="transport-results__list transport-results__stale">
         <% places.forEach(function (p, i) { %>
           <li class="transport-result">
@@ -84,6 +190,12 @@
                    href="https://www.openstreetmap.org/?mlat=<%= p.lat %>&amp;mlon=<%= p.lng %>#map=18/<%= p.lat %>/<%= p.lng %>"
                    target="_blank" rel="noopener noreferrer">
                   Buka peta OSM<span class="sr-only"> untuk <%= p.name %></span>
+                </a>
+                <span class="dot" aria-hidden="true"></span>
+                <a class="transport-result__link"
+                   href="https://www.google.com/maps/dir/?api=1&amp;destination=<%= p.lat %>,<%= p.lng %>"
+                   target="_blank" rel="noopener noreferrer">
+                  Buka rute<span class="sr-only"> ke <%= p.name %></span>
                 </a>
                 <% if (p.website) { %><span class="dot" aria-hidden="true"></span><a class="transport-result__link" href="<%= p.website %>" target="_blank" rel="noopener noreferrer nofollow">Situs</a><% } %>
                 <% if (p.phone) { %><span class="dot" aria-hidden="true"></span><span><%= p.phone %></span><% } %>

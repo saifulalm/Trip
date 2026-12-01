@@ -112,12 +112,34 @@
         </div>
       </fieldset>
 
+      <% if (category === 'transport') { %>
+        <fieldset class="transport-fieldset">
+          <legend>Jenis angkutan</legend>
+          <div class="transport-chips">
+            <label class="transport-chip">
+              <input type="radio" name="jenis" value="" <%= !jenis ? 'checked' : '' %>>
+              <span>Semua</span>
+            </label>
+            <% Object.keys(transportModes).forEach(function (key) { %>
+              <label class="transport-chip">
+                <input type="radio" name="jenis" value="<%= key %>" <%= jenis === key ? 'checked' : '' %>>
+                <span><%= transportModes[key].label %></span>
+              </label>
+            <% }); %>
+          </div>
+        </fieldset>
+      <% } %>
+
       <div class="a-field">
         <label for="transportRadius">Radius pencarian</label>
         <select id="transportRadius" name="radius">
-          <% [500, 1200, 2500, 5000].forEach(function (r) { %>
+          <% (function () {
+               var daftar = [500, 1200, 2500, 5000];
+               if (daftar.indexOf(Number(radius)) === -1) daftar.push(Number(radius));
+               daftar.sort(function (a, b) { return a - b; });
+               daftar.forEach(function (r) { %>
             <option value="<%= r %>" <%= Number(radius) === r ? 'selected' : '' %>><%= ringkasJarak(r) %></option>
-          <% }); %>
+          <% }); })(); %>
         </select>
       </div>
 
@@ -149,3 +171,4 @@
 </div>
 
 <script src="/js/admin-angkutan.js" defer></script>
+<script src="/js/admin-angkutan-map.js" defer></script>

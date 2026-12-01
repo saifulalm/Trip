@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/css/admin-v3.css">
   <link rel="stylesheet" href="/css/admin-presisi.css">
   <% if (typeof mapData !== 'undefined' && mapData) { %>
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css">
   <% } %>
 </head>
 <body class="admin-body">
@@ -310,7 +310,7 @@
     })();
   </script>
   <% if (typeof mapData !== 'undefined' && mapData) { %>
-    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    <script src="/vendor/leaflet/leaflet.js"></script>
     <script src="/js/map.js"></script>
   <% } %>
 </body>
