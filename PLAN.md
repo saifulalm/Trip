@@ -22,7 +22,7 @@ Di luar (sekarang): pencarian di situs publik, perubahan skema database, penggan
 - Express 4 + EJS (sudah ada); satu layout admin `views/layouts/admin.ejs`.
 - Token desain di `public/css/admin-presisi.css` yang dimuat terakhir: menimpa token `--a-*` / `--a2-*` pada `.admin-body`, jadi semua halaman admin ikut tanpa menulis ulang aturan.
 - Geo: `src/services/osm/*` (Overpass + Nominatim, cache 10 menit, fallback mirror) — tanpa dependensi baru, data OpenStreetMap ODbL.
-- Rute: `GET /admin/angkutan` (server-render hasil), `POST /admin/galeri/urutan`, `POST /admin/galeri/unggulan` (JSON + CSRF).
+- Rute: `GET /admin/angkutan` (server-render hasil), `GET /admin/angkutan/cari` (potongan HTML untuk pembaruan di tempat tanpa muat ulang), `POST /admin/galeri/urutan`, `POST /admin/galeri/unggulan` (JSON + CSRF).
 - Data: `data/db.json`; urutan destinasi = urutan array `destinations`; unggulan = `destination.featured`.
 
 ## Risiko dan asumsi
@@ -32,13 +32,18 @@ Di luar (sekarang): pencarian di situs publik, perubahan skema database, penggan
 
 ## Phase 1: Panel Presisi + Galeri jelas + Angkutan Umum
 Goal: admin membuka panel, melihat galeri yang terbaca, menyusun urutan yang tersimpan, dan mencari angkutan umum terdekat.
-- [ ] Token & skin "Panel Presisi" untuk seluruh panel (terang + gelap)
-- [ ] Halaman Galeri Destinasi ditata ulang: header, 3 langkah, kartu posisi/status/unggulan
-- [ ] Simpan urutan dan toggle unggulan benar-benar menulis ke data
-- [ ] Halaman `/admin/angkutan` + menu sidebar, hasil Overpass dengan state lengkap
-- [ ] Verifikasi: syntax check, uji admin, browser 390 px & 1280 px
+- [x] Token & skin "Panel Presisi" untuk seluruh panel (terang + gelap)
+- [x] Halaman Galeri Destinasi ditata ulang: header, 3 langkah, kartu posisi/status/unggulan
+- [x] Simpan urutan dan toggle unggulan benar-benar menulis ke data
+- [x] Halaman `/admin/angkutan` + menu sidebar, hasil Overpass dengan state lengkap
+- [x] Verifikasi: syntax check, uji admin, browser 390 px & 1280 px
 
 Acceptance: `/admin/galeri` menampilkan kartu berciri tegas dengan nomor posisi dan status; menekan "Simpan Urutan" mengubah urutan destinasi di `/admin/destinasi`; `/admin/angkutan` menampilkan halte terdekat untuk destinasi terpilih, dan pesan jelas saat kosong/gagal.
+
+Status: **selesai** (1 Des 2026).
+- Galeri: Enter pada tombol "Turunkan …" mengubah urutan, chip berubah "Belum disimpan" → "Tersimpan"; urutan `data/db.json` sama dengan baris di `/admin/destinasi`.
+- Angkutan: Pulau Weh (radius 3 km) menampilkan 11 titik (halte, terminal, dermaga) lengkap dengan jarak, estimasi jalan kaki, tautan OSM, dan atribusi ODbL; state kosong, gagal + coba lagi, serta loading sudah ada.
+- Uji: `node scripts/wa-check.js` exit 0, `npm run test:admin-layout` LULUS, `npm run test:e2e:redesign` LULUS; browser 1280 px & 390 px tanpa overflow horizontal, teks terpotong, atau kontras rendah.
 
 ## Phase 2 (nanti): Peta mini + filter lanjutan
 Menambah peta Leaflet pada hasil angkutan, filter jenis transportasi (bus, feri, ojek), dan tautan "Buka rute" ke penyedia peta.
